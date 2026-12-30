@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wavestudio.local/schemas/blender_handoff.schema.json",
+  "title": "WaveStudio Blender AI Handoff Specification (scene_spec.json)",
+  "description": "Self-contained scientific fidelity manifest accompanying exported meshes and reference render for Blender MCP AI Agents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "created_at",
+    "molecule",
+    "reference_figure",
+    "camera",
+    "meshes",
+    "background_intent",
+    "scientific_redlines"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "molecule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formula", "xyz_file", "topology_file", "atom_count", "units"],
+      "properties": {
+        "formula": { "type": "string", "minLength": 1 },
+        "xyz_file": { "type": "string", "minLength": 1 },
+        "topology_file": { "type": "string", "minLength": 1 },
+        "atom_count": { "type": "integer", "minimum": 1 },
+        "units": { "const": "angstrom" },
+        "hidden_atom_indices": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "default": []
+        }
+      }
+    },
+    "reference_figure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "width_px", "height_px", "module"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "width_px": { "type": "integer", "minimum": 1 },
+        "height_px": { "type": "integer", "minimum": 1 },
+        "module": { "enum": ["module_1", "module_2"] }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "target", "view_dir", "up", "ortho_height_angstrom", "aspect"],
+      "properties": {
+        "projection": { "const": "orthographic" },
+        "target": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "view_dir": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "up": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "ortho_height_angstrom": { "type": "number", "exclusiveMinimum": 0 },
+        "aspect": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "meshes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "path", "role", "isovalue", "has_vertex_colors", "opacity"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "minLength": 1 },
+          "role": { "enum": ["orbital_pos", "orbital_neg", "esp_surface", "extrema_markers"] },
+          "isovalue": { "type": "number" },
+          "has_vertex_colors": { "type": "boolean" },
+          "color_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "colormap": { "type": "string" },
+          "color_range_kcal": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "opacity": { "type": "number", "minimum": 0.05, "maximum": 1.0 }
+        }
+      }
+    },
+    "background_intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "description"],
+      "properties": {
+        "mode": { "enum": ["white", "transparent", "solid", "gradient", "image"] },
+        "description": { "type": "string", "minLength": 1 }
+      }
+    },
+    "scientific_redlines": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

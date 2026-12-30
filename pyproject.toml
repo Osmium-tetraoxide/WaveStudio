@@ -1,0 +1,37 @@
+[project]
+name = "wavestudio"
+version = "0.1.0"
+description = "Windows publication-grade wavefunction analysis and rendering workstation"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "matplotlib>=3.8",
+    "pyyaml>=6.0",
+    "jsonschema>=4.22",
+    "jinja2>=3.1",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "websockets>=13.0",
+    "pydantic>=2.9",
+    "mcp>=1.9",
+    "PyMCubes>=0.1.6",
+    "scipy>=1.13",
+    "openpyxl>=3.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+    "pyinstaller>=6.11",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

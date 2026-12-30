@@ -1,0 +1,945 @@
+schema_version: "1.0.0"
+project: "WaveStudio"
+updated_at: "2026-12-29"
+
+tested_engine_versions:
+  multiwfn:
+    version: "3.8(dev)"
+    build_date: "2025-12-25"
+    arch: "WIN64"
+  vmd:
+    version: "2.0.0a7"
+    build_date: "2025-08-01"
+    arch: "WIN64"
+    preferred_renderer: "TachyonInternal"
+    legacy_fallback_renderer: "Tachyon"
+  gaussian_utilities:
+    package: "Gaussian 16W Rev A.03"
+    formchk_x64: "formchk.exe"
+    formchk_x86_fallback: "formchk32.exe"
+    cubegen_x64: "cubegen.exe"
+
+execution_rules:
+  path_policy:
+    non_ascii_warning: "请注意当前路径中存在非英文字符，Multiwfn/VMD 可能会读取失败，建议移至纯英文路径。"
+    input_zero_copy: true
+    isolated_task_cwd: true
+  process_flags:
+    windows_creationflags: "CREATE_NO_WINDOW"
+    shell: false
+  formchk:
+    # CRITICAL (verified in Phase 1 Probe 1): Windows G16W formchk.exe treats `-3` as input filename
+    # and overwrites the 2nd positional arg (source .chk)! Strictly forbid any leading `-` flags.
+    args_template: ["{exe}", "{input_chk}", "{output_fchk}"]
+    forbid_leading_dash_args: true
+    require_output_not_equal_input: true
+    fallback_order: ["x64", "x86"]
+    verify_markers:
+      - "Number of atoms"
+      - "Number of basis functions"
+      - "Alpha MO coefficients"
+  multiwfn:
+    # CRITICAL (verified in Phase 1 Probe 2): passing `-set` as arg1 triggers input-file error;
+    # placing controlled `settings.ini` inside isolated cwd AND feeding input path via stdin line 1
+    # cleanly applies settings.ini (nthreads verified) AND handles filenames with spaces.
+    settings_filename: "settings.ini"
+    input_delivery: "stdin_line_1"
+    default_settings:
+      nthreads: 8
+      isilent: 1
+      ompstacksize: 400000000
+      cubegenpath: "none"
+      formchkpath: "none"
+  cubegen:
+    # Verified in Phase 1 Probe 2: ~25x faster than Multiwfn `12 -> 13` for full 3D ESP grids.
+    # Uses exact matched grid header from density_cg.cub when computing esp_cg.cub.
+    grid_points_presets:
+      low: 50
+      medium: 80
+      high: 120
+    density_args_template: ["{exe}", "{nthreads}", "Density=SCF", "{input_fchk}", "{density_cub}", "{npts}", "h"]
+    esp_args_template: ["{exe}", "{nthreads}", "Potential=SCF", "{input_fchk}", "{esp_cub}", "-1", "h", "{density_cub}"]
+    supported_extensions: [".fch", ".fchk"]
+  vmd:
+    cli_args_template: ["{exe}", "-dispdev", "text", "-e", "{script_tcl}"]
+    require_quit_at_eof: true
+    preferred_renderer: "TachyonInternal"
+    legacy_fallback_renderer: "Tachyon"
+    # Verified in Phase 1 Probe 3: AO lighting is background-invariant on VMD 2.0 TachyonInternal
+    # (ESP opaque mean_abs_diff = 0.0, max = 0.0; HOMO opaque mean_abs_diff = 0.1537).
+    ambient_occlusion_default: true
+    dual_render_difference_matting: true
+    esp_color_scale_method: "RWB" # min=red (-, electron-rich), mid=white (0), max=blue (+, electron-poor)
+    esp_color_scale_semantics: "red_negative_white_zero_blue_positive"
+    tcl_path_quoting: "forward_slash_braces"
+  plot_2d:
+    single_source_renderer: "matplotlib_svg"
+    # Verified in Phase 1 Probe 3: Windows Arial lacks U+207B (superscript minus). Always use mathtext.
+    use_mathtext_units: true
+
+regex_parsers:
+  multiwfn_boot:
+    threads_reported: 'Number of parallel threads:\s*(\d+)'
+    formula: 'Formula:\s*(.+?)\s+Total atoms:'
+    total_atoms: 'Total atoms:\s*(\d+)'
+    molecule_weight_da: 'Molecule weight:\s*([\d.]+)\s*Da'
+    point_group: 'Point group:\s*(\S+)'
+    net_charge: 'Net charge:\s*([-\d.]+)'
+    multiplicity: 'Expected multiplicity:\s*(\d+)'
+    basis_functions: 'Basis functions:\s*(\d+)'
+    total_energy_au: 'Total energy:\s*([-\d.]+)\s*Hartree'
+    occupied_orbitals_restricted: 'Orbitals from 1 to\s+(\d+)\s+are occupied'
+    electrons_tuple: 'Total/Alpha/Beta electrons:\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)'
+    cubegen_invoked: 'now Multiwfn directly invokes cubegen'
+  esp_summary:
+    volume_bohr3_ang3: 'Volume:\s*([-\d.]+)\s*Bohr\^3\s*\(\s*([-\d.]+)\s*Angstrom\^3\)'
+    min_val_kcal: 'Minimal value:\s*([-\d.]+)\s*kcal/mol'
+    max_val_kcal: 'Maximal value:\s*([-\d.]+)\s*kcal/mol'
+    overall_area_bohr2_ang2: 'Overall surface area:\s*([-\d.]+)\s*Bohr\^2\s*\(\s*([-\d.]+)\s*Angstrom\^2\)'
+    positive_area_ang2: 'Positive surface area:\s*[-\d.]+\s*Bohr\^2\s*\(\s*([-\d.]+)\s*Angstrom\^2\)'
+    negative_area_ang2: 'Negative surface area:\s*[-\d.]+\s*Bohr\^2\s*\(\s*([-\d.]+)\s*Angstrom\^2\)'
+    overall_avg_kcal: 'Overall average value:\s*[-\d.]+\s*a\.u\.\s*\(\s*([-\d.]+)\s*kcal/mol\)'
+    positive_avg_kcal: 'Positive average value:\s*[-\d.]+\s*a\.u\.\s*\(\s*([-\d.]+)\s*kcal/mol\)'
+    negative_avg_kcal: 'Negative average value:\s*[-\d.]+\s*a\.u\.\s*\(\s*([-\d.]+)\s*kcal/mol\)'
+    overall_var_kcal2: 'Overall variance.*?:\s*[-\d.]+\s*a\.u\.\^2\s*\(\s*([-\d.]+)\s*\(kcal/mol\)\^2\)'
+    balance_nu: 'Balance of charges \(nu\):\s*([-\d.]+)'
+    pi_kcal: 'Internal charge separation \(Pi\):\s*[-\d.]+\s*a\.u\.\s*\(\s*([-\d.]+)\s*kcal/mol\)'
+    mpi_kcal: 'Molecular polarity index \(MPI\):\s*[-\d.]+\s*eV\s*\(\s*([-\d.]+)\s*kcal/mol\)'
+    nonpolar_area_ang2_pct: 'Nonpolar surface area.*?:\s*([\d.]+)\s*Angstrom\^2\s*\(\s*([\d.]+)\s*%\)'
+    polar_area_ang2_pct: 'Polar surface area.*?:\s*([\d.]+)\s*Angstrom\^2\s*\(\s*([\d.]+)\s*%\)'
+  esp_extrema_row:
+    row: '^\s*(\*?)\s*(\d+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*$'
+
+citations:
+  multiwfn_2012:
+    title: "Multiwfn: A multifunctional wavefunction analyzer"
+    doi: "10.1002/jcc.22885"
+    bibtex: |
+      @article{Lu2012Multiwfn,
+        author  = {Lu, Tian and Chen, Feiwu},
+        title   = {Multiwfn: A multifunctional wavefunction analyzer},
+        journal = {Journal of Computational Chemistry},
+        volume  = {33},
+        number  = {5},
+        pages   = {580--592},
+        year    = {2012},
+        doi     = {10.1002/jcc.22885}
+      }
+  multiwfn_2024:
+    title: "A comprehensive electron wavefunction analysis toolbox for chemists, Multiwfn"
+    doi: "10.1063/5.0216272"
+    bibtex: |
+      @article{Lu2024Multiwfn,
+        author  = {Lu, Tian},
+        title   = {A comprehensive electron wavefunction analysis toolbox for chemists, Multiwfn},
+        journal = {The Journal of Chemical Physics},
+        volume  = {161},
+        number  = {8},
+        pages   = {082503},
+        year    = {2024},
+        doi     = {10.1063/5.0216272}
+      }
+  esp_surface_2012:
+    title: "Quantitative analysis of molecular surface based on improved Marching Tetrahedra algorithm"
+    doi: "10.1016/j.jmgm.2012.07.004"
+    bibtex: |
+      @article{Lu2012ESP,
+        author  = {Lu, Tian and Chen, Feiwu},
+        title   = {Quantitative analysis of molecular surface based on improved Marching Tetrahedra algorithm},
+        journal = {Journal of Molecular Graphics and Modelling},
+        volume  = {38},
+        pages   = {314--323},
+        year    = {2012},
+        doi     = {10.1016/j.jmgm.2012.07.004}
+      }
+  mpi_2021:
+    title: "Simple, reliable, and efficient method to quantify molecular polarity index"
+    doi: "10.1016/j.carbon.2020.09.048"
+    bibtex: |
+      @article{Liu2021MPI,
+        author  = {Liu, Zeyu and Lu, Tian and Chen, Qinxue},
+        title   = {An sp-hybridized all-carboatomic ring, cyclo[18]carbon: Electronic structure, electronic spectrum, and optical nonlinearity},
+        journal = {Carbon},
+        volume  = {171},
+        pages   = {514--523},
+        year    = {2021},
+        doi     = {10.1016/j.carbon.2020.09.048}
+      }
+  vmd_1996:
+    title: "VMD: Visual molecular dynamics"
+    doi: "10.1016/0263-7855(96)00018-5"
+    bibtex: |
+      @article{Humphrey1996VMD,
+        author  = {Humphrey, William and Dalke, Andrew and Schulten, Klaus},
+        title   = {{VMD}: Visual molecular dynamics},
+        journal = {Journal of Molecular Graphics},
+        volume  = {14},
+        number  = {1},
+        pages   = {33--38},
+        year    = {1996},
+        doi     = {10.1016/0263-7855(96)00018-5}
+      }
+  tachyon_1998:
+    title: "An Efficient Library for Parallel Ray Tracing and Animation"
+    doi: ""
+    bibtex: |
+      @mastersthesis{Stone1998Tachyon,
+        author = {Stone, John E.},
+        title  = {An Efficient Library for Parallel Ray Tracing and Animation},
+        school = {University of Missouri-Rolla},
+        year   = {1998}
+      }
+  nci_2010:
+    title: "Revealing Noncovalent Interactions"
+    doi: "10.1021/ja100936w"
+    bibtex: |
+      @article{Johnson2010NCI,
+        author  = {Johnson, Erin R. and Keinan, Shahar and Mori-S{\'a}nchez, Paula and Contreras-Garc{\'i}a, Julia and Cohen, Aron J. and Yang, Weitao},
+        title   = {Revealing Noncovalent Interactions},
+        journal = {Journal of the American Chemical Society},
+        volume  = {132},
+        number  = {18},
+        pages   = {6498--6506},
+        year    = {2010},
+        doi     = {10.1021/ja100936w}
+      }
+  igmh_2022:
+    title: "Independent gradient model based on Hirshfeld partition: A new method for visual study of interactions in chemical systems"
+    doi: "10.1002/jcc.26812"
+    bibtex: |
+      @article{Lu2022IGMH,
+        author  = {Lu, Tian and Chen, Qinxue},
+        title   = {Independent gradient model based on Hirshfeld partition: A new method for visual study of interactions in chemical systems},
+        journal = {Journal of Computational Chemistry},
+        volume  = {43},
+        number  = {8},
+        pages   = {539--555},
+        year    = {2022},
+        doi     = {10.1002/jcc.26812}
+      }
+  hole_electron_2020:
+    title: "Simple, reliable, and efficient method to quantify electron excitation (Hole-Electron)"
+    doi: "10.1016/j.carbon.2020.05.039"
+    bibtex: |
+      @article{Liu2020HoleElectron,
+        author  = {Liu, Zeyu and Lu, Tian and Chen, Qinxue},
+        title   = {An sp-hybridized all-carboatomic ring, cyclo[18]carbon: Bonding character, electron delocalization, and aromaticity},
+        journal = {Carbon},
+        volume  = {165},
+        pages   = {461--467},
+        year    = {2020},
+        doi     = {10.1016/j.carbon.2020.05.039}
+      }
+  qtaim_1990:
+    title: "Atoms in Molecules: A Quantum Theory"
+    doi: ""
+    bibtex: |
+      @book{Bader1990AIM,
+        author    = {Bader, Richard F. W.},
+        title     = {Atoms in Molecules: A Quantum Theory},
+        publisher = {Oxford University Press},
+        year      = {1990}
+      }
+  adch_2012:
+    title: "Atomic dipole moment corrected Hirshfeld population method"
+    doi: "10.1142/S0219633612500113"
+    bibtex: |
+      @article{Lu2012ADCH,
+        author  = {Lu, Tian and Chen, Feiwu},
+        title   = {Atomic dipole moment corrected Hirshfeld population method},
+        journal = {Journal of Theoretical and Computational Chemistry},
+        volume  = {11},
+        number  = {1},
+        pages   = {163--183},
+        year    = {2012},
+        doi     = {10.1142/S0219633612500113}
+      }
+  lbo_2013:
+    title: "Bond Order Analysis Based on the Laplacian of Electron Density in Fuzzy Overlap Space"
+    doi: "10.1021/jp4010345"
+    bibtex: |
+      @article{Lu2013LBO,
+        author  = {Lu, Tian and Chen, Feiwu},
+        title   = {Bond Order Analysis Based on the Laplacian of Electron Density in Fuzzy Overlap Space},
+        journal = {The Journal of Physical Chemistry A},
+        volume  = {117},
+        number  = {14},
+        pages   = {3100--3108},
+        year    = {2013},
+        doi     = {10.1021/jp4010345}
+      }
+  cdft_2022:
+    title: "Realization of Conceptual Density Functional Theory and Information-Theoretic Approach in Multiwfn Program"
+    doi: "10.1002/9783527829941.ch31"
+    bibtex: |
+      @incollection{Lu2022CDFT,
+        author    = {Lu, Tian and Chen, Qinxue},
+        title     = {Realization of Conceptual Density Functional Theory and Information-Theoretic Approach in Multiwfn Program},
+        booktitle = {Conceptual Density Functional Theory},
+        publisher = {Wiley-VCH},
+        pages     = {631--647},
+        year      = {2022},
+        doi       = {10.1002/9783527829941.ch31}
+      }
+  cohp_1993:
+    title: "Crystal orbital Hamilton populations (COHP): energy-resolved visualization of chemical bonding in solids based on density-functional calculations"
+    doi: "10.1021/j100135a014"
+    bibtex: |
+      @article{Dronskowski1993COHP,
+        author  = {Dronskowski, Richard and Bl{\"o}chl, Peter E.},
+        title   = {Crystal orbital Hamilton populations ({COHP}): energy-resolved visualization of chemical bonding in solids based on density-functional calculations},
+        journal = {The Journal of Physical Chemistry},
+        volume  = {97},
+        number  = {33},
+        pages   = {8617--8624},
+        year    = {1993},
+        doi     = {10.1021/j100135a014}
+      }
+  tdm_2002:
+    title: "Density Matrix Analysis and Simulation of Electronic Excitations in Conjugated Molecules"
+    doi: "10.1021/cr0101252"
+    bibtex: |
+      @article{Tretiak2002TDM,
+        author  = {Tretiak, Sergei and Mukamel, Shaul},
+        title   = {Density Matrix Analysis and Simulation of Electronic Excitations in Conjugated Molecules},
+        journal = {Chemical Reviews},
+        volume  = {102},
+        number  = {9},
+        pages   = {3171--3212},
+        year    = {2002},
+        doi     = {10.1021/cr0101252}
+      }
+
+workflows:
+  convert_chk:
+    status: "active"
+    module: "preprocess"
+    title: "Convert Gaussian .chk to .fchk"
+    engine: "formchk"
+    accepted_extensions: [".chk"]
+    params:
+      output_filename:
+        type: "string"
+        default: "converted.fchk"
+      save_copy_beside_source:
+        type: "boolean"
+        default: false
+    outputs:
+      fchk: "{output_filename}"
+    citations: []
+    verified_in_probe: "probes/01_probe_formchk.py"
+
+  inspect_wavefunction:
+    status: "active"
+    module: "preprocess"
+    title: "Inspect Wavefunction & Orbitals"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn", ".out", ".log"]
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "10"
+      - "-3"
+      - "-10"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      orbital_energies: "orginfo.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024"]
+    notes: "Boot stdout gives formula/charge/mult/energy/occupied count; orginfo.txt gives every MO energy, occupation, and symmetry degeneracy."
+
+  module1_orbital:
+    status: "active"
+    module: "module_1"
+    title: "Molecular Orbital Isosurface (HOMO/LUMO/Selected)"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn"]
+    params:
+      orbital_selector:
+        type: "string"
+        default: "h"
+        examples: ["h", "l", "h-1", "l+1", "21"]
+      grid_quality:
+        type: "integer"
+        enum: [1, 2, 3]
+        default: 2
+        labels:
+          1: "Low (~125k pts)"
+          2: "Medium (~512k pts)"
+          3: "High (~1.728M pts)"
+      isovalue:
+        type: "number"
+        default: 0.04
+        min: 0.001
+        max: 0.25
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "5"
+      - "4"
+      - "{orbital_selector}"
+      - "{grid_quality}"
+      - "2"
+      - "0"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      orbital_cube: "MOvalue.cub"
+    citations: ["multiwfn_2012", "multiwfn_2024", "vmd_1996", "tachyon_1998"]
+    verified_in_probe: "probes/02_probe_multiwfn.py (2a_module1_homo)"
+
+  module2_esp:
+    status: "active"
+    module: "module_2"
+    title: "Electrostatic Potential Surface & Extrema (ESP)"
+    engine: "multiwfn+cubegen"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn"]
+    params:
+      density_isovalue:
+        type: "number"
+        default: 0.001
+        min: 0.0002
+        max: 0.02
+      grid_preset:
+        type: "string"
+        enum: ["low", "medium", "high"]
+        default: "medium"
+      color_range_kcal:
+        type: "array"
+        default: [-18.83, 18.83]
+      show_extrema:
+        type: "boolean"
+        default: true
+    stdin_sequence:
+      - "12"
+      - "0"
+      - "1"
+      - "2"
+      - "-2"
+      - "-1"
+      - "-1"
+      - "q"
+    cubegen_pair:
+      density_cube: "density_cg.cub"
+      esp_cube: "esp_cg.cub"
+      fallback_note: "For non-Gaussian inputs (.wfx/.molden) or when cubegen is unavailable, fall back to Multiwfn `5 -> 1` and `5 -> 12` (never silent infinite wait)."
+    outputs:
+      extrema_txt: "surfanalysis.txt"
+      extrema_pdb: "surfanalysis.pdb"
+      surface_density_cube: "surf.cub"
+      density_cube: "density_cg.cub"
+      esp_cube: "esp_cg.cub"
+    citations: ["multiwfn_2012", "multiwfn_2024", "esp_surface_2012", "mpi_2021", "vmd_1996", "tachyon_1998"]
+    verified_in_probe: "probes/02_probe_multiwfn.py (2b_module2_esp + 2b_cubegen)"
+
+  module6_uvvis:
+    status: "active"
+    module: "module_6"
+    title: "UV-Vis Absorption Spectrum"
+    engine: "multiwfn"
+    accepted_extensions: [".out", ".log"]
+    params:
+      broadening:
+        type: "string"
+        enum: ["gaussian", "lorentzian"]
+        default: "gaussian"
+      fwhm_ev:
+        type: "number"
+        default: 0.4
+      x_unit:
+        type: "string"
+        enum: ["nm", "eV"]
+        default: "nm"
+    stdin_sequence:
+      - "11"
+      - "3"
+      - "2"
+      - "-3"
+      - "q"
+    outputs:
+      curve_txt: "spectrum_curve.txt"
+      line_txt: "spectrum_line.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024"]
+    verified_in_probe: "probes/02_probe_multiwfn.py (2c_module6_uvvis_stdin)"
+
+  module6_ecd:
+    status: "active"
+    module: "module_6"
+    title: "Electronic Circular Dichroism (ECD) Spectrum"
+    engine: "multiwfn"
+    accepted_extensions: [".out", ".log"]
+    params:
+      broadening:
+        type: "string"
+        enum: ["gaussian", "lorentzian"]
+        default: "gaussian"
+      fwhm_ev:
+        type: "number"
+        default: 0.4
+      x_unit:
+        type: "string"
+        enum: ["nm", "eV"]
+        default: "nm"
+    stdin_sequence:
+      - "11"
+      - "4"
+      - "2"
+      - "-3"
+      - "q"
+    outputs:
+      curve_txt: "spectrum_curve.txt"
+      line_txt: "spectrum_line.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024"]
+    verified_in_probe: "menu option 4 verified in 2c_module6_uvvis_stdin stdout"
+
+  module6_ir:
+    status: "active"
+    module: "module_6"
+    title: "Infrared (IR) Vibrational Spectrum"
+    engine: "multiwfn"
+    accepted_extensions: [".out", ".log"]
+    params:
+      broadening:
+        type: "string"
+        enum: ["gaussian", "lorentzian"]
+        default: "lorentzian"
+      fwhm_cm1:
+        type: "number"
+        default: 8.0
+      scale_factor:
+        type: "number"
+        default: 0.9613
+    stdin_sequence:
+      - "11"
+      - "1"
+      - "2"
+      - "-3"
+      - "q"
+    outputs:
+      curve_txt: "spectrum_curve.txt"
+      line_txt: "spectrum_line.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024"]
+    verified_in_probe: "probes/02_probe_multiwfn.py (2d_module6_ir)"
+
+  module6_tdos:
+    status: "active"
+    module: "module_6"
+    title: "Total/Projected DOS, d-Band Center & COHP"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn", ".out", ".log"]
+    params:
+      broadening:
+        type: "string"
+        enum: ["gaussian", "lorentzian"]
+        default: "gaussian"
+      fwhm_au:
+        type: "number"
+        default: 0.05
+      x_unit:
+        type: "string"
+        enum: ["a.u.", "eV"]
+        default: "a.u."
+      show_homo_line:
+        type: "boolean"
+        default: true
+      enable_pdos:
+        type: "boolean"
+        default: false
+      pdos_fragments:
+        type: "array"
+        default: []
+      show_opdos:
+        type: "boolean"
+        default: false
+      show_fermi_line:
+        type: "boolean"
+        default: true
+      shift_to_fermi:
+        type: "boolean"
+        default: false
+      compute_d_band_center:
+        type: "boolean"
+        default: false
+      d_band_atom_spec:
+        type: "string"
+        default: ""
+      d_band_occupied_only:
+        type: "boolean"
+        default: false
+      enable_cohp:
+        type: "boolean"
+        default: false
+    stdin_sequence:
+      - "10"
+      - "-3"
+      - "0"
+      - "3"
+      - "0"
+      - "-10"
+      - "q"
+    outputs:
+      curve_txt: "DOS_curve.txt"
+      line_txt: "DOS_line.txt"
+      orbital_energies: "orginfo.txt"
+      cohp_curve_txt: "COHP_curve.txt"
+      cohp_line_txt: "COHP_line.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024", "cohp_1993"]
+    verified_in_probe: "probes/02_probe_multiwfn.py (2d_module6_dos)"
+
+  # --- V2.0 Active Modules (3, 4, 5) ---
+  module3_igmh_nci:
+    status: "active"
+    module: "module_3"
+    title: "Weak Interactions (IGMH / NCI-RDG)"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn"]
+    params:
+      mode:
+        type: "string"
+        enum: ["nci", "igmh"]
+        default: "nci"
+      grid_quality:
+        type: "integer"
+        enum: [1, 2, 3]
+        default: 2
+      frag1:
+        type: "string"
+        default: ""
+      frag2:
+        type: "string"
+        default: ""
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "20"
+      - "1"
+      - "{grid_quality}"
+      - "2"
+      - "3"
+      - "0"
+      - "0"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      sign_lambda2_rho_cube: "func1.cub"
+      isosurface_cube: "func2.cub"
+      scatter_txt: "output.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024", "nci_2010", "igmh_2022", "vmd_1996", "tachyon_1998"]
+
+  module4_hole_electron:
+    status: "active"
+    module: "module_4"
+    title: "Excited-State Analysis (Hole-Electron / TDM / IFCT / Summary Table)"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn", ".out", ".log"]
+    params:
+      submode:
+        type: "string"
+        enum: ["hole_electron", "summary_table", "tdm", "ifct"]
+        default: "hole_electron"
+      state_index:
+        type: "integer"
+        default: 1
+      grid_quality:
+        type: "integer"
+        enum: [1, 2, 3]
+        default: 2
+      isovalue:
+        type: "number"
+        default: 0.002
+      out_file:
+        type: "string"
+        default: ""
+      include_hydrogens:
+        type: "boolean"
+        default: false
+      ifct_fragments:
+        type: "array"
+        default: []
+      ifct_partition:
+        type: "string"
+        enum: ["hirshfeld", "mulliken"]
+        default: "hirshfeld"
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "18"
+      - "1"
+      - "{out_file}"
+      - "{state_index}"
+      - "1"
+      - "{grid_quality}"
+      - "10"
+      - "1"
+      - "11"
+      - "1"
+      - "0"
+      - "0"
+      - "0"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      hole_cube: "hole.cub"
+      electron_cube: "electron.cub"
+      tmat_txt: "tmat.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024", "hole_electron_2020", "tdm_2002", "vmd_1996", "tachyon_1998"]
+
+  module5_qtaim_charges:
+    status: "active"
+    module: "module_5"
+    title: "Bonding, QTAIM BCP & Atomic Charges (ADCH/CM5/Mayer/LBO/NAdO)"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn"]
+    params:
+      submode:
+        type: "string"
+        enum: ["charges", "mayer", "lbo", "nado", "qtaim"]
+        default: "charges"
+      bond_order_threshold:
+        type: "number"
+        default: 0.1
+      atom_pair:
+        type: "string"
+        default: "1,2"
+      nado_index:
+        type: "integer"
+        default: 1
+      grid_quality:
+        type: "integer"
+        enum: [1, 2, 3]
+        default: 2
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "7"
+      - "11"
+      - "1"
+      - "n"
+      - "16"
+      - "1"
+      - "n"
+      - "0"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      cps_pdb: "CPs.pdb"
+      cpprop_txt: "CPprop.txt"
+      paths_pdb: "paths.pdb"
+      paths_txt: "paths.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024", "adch_2012", "qtaim_1990", "lbo_2013"]
+
+  module5_grid_diff:
+    status: "active"
+    module: "module_5"
+    title: "Real-Space Grid & Difference Density (Menu 5 / 13)"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn", ".cub", ".cube"]
+    params:
+      submode:
+        type: "string"
+        enum: ["single", "wf_diff", "cube_op"]
+        default: "single"
+      func_code:
+        type: "string"
+        enum: ["elf", "lol", "rho", "laplacian", "spin", "alie", "iri"]
+        default: "elf"
+      grid_quality:
+        type: "integer"
+        enum: [1, 2, 3]
+        default: 2
+      ref_files:
+        type: "array"
+        default: []
+      ref_ops:
+        type: "array"
+        default: []
+      cube_op:
+        type: "string"
+        enum: ["subtract", "add", "multiply", "average"]
+        default: "subtract"
+      cube_b:
+        type: "string"
+        default: ""
+      isovalue:
+        type: "number"
+        default: 0.8
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "5"
+      - "9"
+      - "{grid_quality}"
+      - "2"
+      - "0"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      grid_cube: "grid_result.cub"
+    citations: ["multiwfn_2012", "multiwfn_2024", "vmd_1996", "tachyon_1998"]
+
+  module5_cdft:
+    status: "active"
+    module: "module_5"
+    title: "Conceptual DFT: Condensed Fukui Functions & Dual Descriptor CDD (22->2 / 22->6)"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".mwfn"]
+    params:
+      submode:
+        type: "string"
+        enum: ["finite_diff", "orbital_weighted"]
+        default: "orbital_weighted"
+      file_n_plus_1:
+        type: "string"
+        default: ""
+      file_n_minus_1:
+        type: "string"
+        default: ""
+      delta_au:
+        type: "number"
+        default: 0.1
+      generate_3d_cube:
+        type: "boolean"
+        default: true
+      cube_function:
+        type: "string"
+        enum: ["dd", "f_plus", "f_minus", "f0"]
+        default: "dd"
+      grid_quality:
+        type: "integer"
+        enum: [1, 2, 3]
+        default: 2
+      isovalue:
+        type: "number"
+        default: 0.005
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "22"
+      - "6"
+      - "0"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      cdft_txt: "CDFT.txt"
+      cdft_cube: "OW_DD.cub"
+    citations: ["multiwfn_2012", "multiwfn_2024", "cdft_2022", "vmd_1996", "tachyon_1998"]
+
+  module5_plane2d:
+    status: "active"
+    module: "module_5"
+    title: "2D Real-Space Plane Contour Map (Menu 4)"
+    engine: "multiwfn"
+    accepted_extensions: [".fch", ".fchk", ".wfx", ".wfn", ".molden", ".mwfn"]
+    params:
+      func_code:
+        type: "string"
+        enum: ["elf", "lol", "rho", "laplacian", "esp", "spin", "diff_rho"]
+        default: "elf"
+      plane_mode:
+        type: "string"
+        enum: ["3atoms", "xy", "xz", "yz"]
+        default: "3atoms"
+      plane_atoms:
+        type: "string"
+        default: "1,2,3"
+      plane_offset:
+        type: "number"
+        default: 0.0
+      grid_points:
+        type: "integer"
+        default: 150
+      ref_files:
+        type: "array"
+        default: []
+    stdin_sequence:
+      - "100"
+      - "2"
+      - "1"
+      - "molecule.pdb"
+      - "0"
+      - "4"
+      - "9"
+      - "1"
+      - "150,150"
+      - "4"
+      - "1,2,3"
+      - "-8"
+      - "-6"
+      - "-5"
+      - "q"
+    outputs:
+      geometry_pdb: "molecule.pdb"
+      plane_txt: "plane.txt"
+    citations: ["multiwfn_2012", "multiwfn_2024"]
+
+  module7_reaction_profile:
+    status: "active"
+    module: "module_7"
+    title: "Reaction Path & IRC Energy Profile (Pure Python)"
+    engine: "python"
+    accepted_extensions: [".out", ".log", ".fch", ".fchk", ".xyz", ".pdb"]
+    params:
+      energy_type:
+        type: "string"
+        enum: ["scf", "g", "zpe", "h"]
+        default: "scf"
+      unit:
+        type: "string"
+        enum: ["kcal/mol", "eV"]
+        default: "kcal/mol"
+      journal_preset:
+        type: "string"
+        enum: ["acs_single", "acs_double", "nature_single", "nature_double", "rsc_single", "rsc_double"]
+        default: "acs_double"
+      structure_layout:
+        type: "string"
+        enum: ["strip_top", "inline"]
+        default: "strip_top"
+      show_structures:
+        type: "boolean"
+        default: true
+      show_barriers:
+        type: "boolean"
+        default: true
+      show_ts_bond_lengths:
+        type: "boolean"
+        default: true
+      structure_renderer:
+        type: "string"
+        enum: ["python_fast", "vmd_raytrace"]
+        default: "python_fast"
+      structure_rot_x:
+        type: "number"
+        default: 0.0
+      structure_rot_y:
+        type: "number"
+        default: 0.0
+      structure_rot_z:
+        type: "number"
+        default: 0.0
+    outputs:
+      svg: "reaction_profile.svg"
+      pdf: "reaction_profile.pdf"
+      png: "reaction_profile.png"
+    citations: []

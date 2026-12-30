@@ -1,0 +1,57 @@
+# Blender AI Aesthetic Refinement Brief — {{ molecule_formula }} ({{ module_label }})
+
+You are receiving a **WaveStudio Scientific Handoff Kit** generated from real quantum-chemical calculations. Your job is to elevate the visual presentation (materials, lighting, composition polish) in **Blender (Cycles GPU)** via Blender MCP **without altering any scientific geometry, chirality, or physical meaning**.
+
+---
+
+## 1. Handoff Kit Files
+
+- **Directory**: `{{ handoff_dir }}`
+- **Visual Anchor (Reference Render)**: `{{ reference_figure_path }}` (`{{ ref_width_px }}×{{ ref_height_px }}`)
+- **Molecular Geometry (Å)**: `{{ xyz_file }}` (`{{ atom_count }}` atoms, hidden indices: `{{ hidden_atom_indices }}`)
+- **Bond Topology & Colors**: `{{ topology_file }}`
+- **Exact Scene & Camera Spec**: `{{ scene_spec_path }}`
+- **Exported Surface Meshes**:
+{% for mesh in meshes %}
+  - `{{ mesh.name }}` (`{{ mesh.role }}`, iso=`{{ mesh.isovalue }}`, opacity=`{{ mesh.opacity }}`, vertex_colors=`{{ mesh.has_vertex_colors }}`): `{{ mesh.path }}`
+{% endfor %}
+
+---
+
+## 2. Hard Scientific Fidelity Redlines (NON-NEGOTIABLE)
+
+{% for rule in scientific_redlines %}
+- {{ rule }}
+{% endfor %}
+
+Additional invariants:
+- Preserve exact coordinate handedness — **never** negate an axis or apply a negative scale (protects molecular chirality).
+- Match `camera_spec` from `{{ scene_spec_path }}` (`projection={{ camera.projection }}`, `target={{ camera.target }}`, `view_dir={{ camera.view_dir }}`, `up={{ camera.up }}`, `ortho_height_angstrom={{ camera.ortho_height_angstrom }}`, `aspect={{ camera.aspect }}`) unless the user explicitly requests a cover-art perspective shift.
+- Treat `{{ reference_figure_path }}` as the ground-truth visual reference for framing, positive/negative orbital lobe colors, or red(−)/white(0)/blue(+) ESP semantics.
+
+---
+
+## 3. Authorized Aesthetic Upgrades (Blender 4.x / 5.x Safe)
+
+1. **Molecular Skeleton**:
+   - Build smooth UV spheres / icospheres (Shade Smooth) for atoms and rounded cylinders for bonds from `{{ xyz_file }}` and `{{ topology_file }}`.
+   - Upgrade to tasteful ceramic / satin metallic `Principled BSDF` materials (inspect socket names dynamically for compatibility across Blender 4.x and 5.x — e.g. `Specular IOR Level`, `Coat Weight`, `Transmission Weight`).
+2. **Electronic Surface Meshes**:
+   - Import `.ply` meshes preserving exact world coordinates (`scale=1.0`, no auto-centering).
+   - For **orbital lobes** (`orbital_pos` / `orbital_neg`): apply clean frosted glass or translucent satin resin shader with soft rim sheen while keeping positive/negative phases unmistakably distinguishable.
+   - For **ESP surfaces** (`esp_surface`): wire the mesh's `Color Attribute` (Vertex Color) directly into `Principled BSDF → Base Color` with subtle glossy coat so the exact red(−)/white(0)/blue(+) electrostatic potential map remains scientifically faithful.
+3. **Studio Lighting & Background**:
+   - Background intent: **{{ background_mode }}** — {{ background_description }}.
+   - Configure clean 3-point softbox area lighting (key / fill / subtle rim) with Cycles GPU (`film_transparent = True` if transparent background requested) and balanced AgX / Standard color management (avoid washing out ESP reds/blues!).
+
+---
+
+## 4. Mandatory Visual Self-Check Loop
+
+1. Render a fast low-sample preview (`32–48` samples, `800×800`) and compare side-by-side against `{{ reference_figure_path }}`.
+2. Verify:
+   - No clipped atoms or isosurface edges;
+   - No chirality flip or shifted lobes relative to the skeleton;
+   - Clear separation between surface lobes and internal bonds;
+   - No blown-out specular highlights or color drift on the ESP map.
+3. Once verified, render final high-sample output (`256+` samples with denoiser) and report the saved image path.

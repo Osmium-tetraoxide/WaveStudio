@@ -1,0 +1,33 @@
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Electron / Packaging
+node_modules/
+/dist/
+/build/
+apps/desktop/out/
+apps/desktop/release/
+apps/desktop/release_*/
+*.asar
+
+# Local BYOB & runtime caches
+.wavestudio/
+runs/
+probes/local_paths.json
+
+# Generated quantum & probe files
+probes/out/
+*.cub
+*.cube
+*.tga
+*.fchk
+*.chk
+*.log
+*.out
+
+# OS
+.DS_Store
+Thumbs.db

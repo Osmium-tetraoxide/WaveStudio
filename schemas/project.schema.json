@@ -1,0 +1,632 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wavestudio.local/schemas/project.schema.json",
+  "title": "WaveStudio Project File (.mwproj)",
+  "description": "Reproducible snapshot of inputs, analysis parameters, camera pose, styling, background, colorbar, 2D presets, and run history.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_id",
+    "name",
+    "created_at",
+    "updated_at",
+    "source",
+    "camera",
+    "scene",
+    "background",
+    "colorbar",
+    "render_settings"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "project_id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary_file"],
+      "properties": {
+        "primary_file": { "type": "string", "minLength": 1 },
+        "converted_fchk": { "type": ["string", "null"], "default": null },
+        "auxiliary_files": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "non_ascii_warning": { "type": ["string", "null"], "default": null },
+        "molecule_summary": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "formula": { "type": "string" },
+            "atom_count": { "type": "integer", "minimum": 1 },
+            "charge": { "type": "number" },
+            "multiplicity": { "type": "integer", "minimum": 1 },
+            "basis_functions": { "type": "integer", "minimum": 1 },
+            "total_energy_au": { "type": "number" },
+            "point_group": { "type": "string" },
+            "homo_index": { "type": "integer", "minimum": 1 },
+            "homo_energy_au": { "type": "number" },
+            "lumo_index": { "type": "integer", "minimum": 1 },
+            "lumo_energy_au": { "type": "number" },
+            "gap_ev": { "type": "number" }
+          }
+        }
+      }
+    },
+    "camera": {
+      "$ref": "#/$defs/camera_state"
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["molecule_style", "atom_scale", "bond_radius", "hidden_atom_indices", "layers"],
+      "properties": {
+        "molecule_style": { "enum": ["cpk", "licorice", "ball_and_stick", "hidden"] },
+        "atom_scale": { "type": "number", "minimum": 0.1, "maximum": 2.5 },
+        "bond_radius": { "type": "number", "minimum": 0.02, "maximum": 0.8 },
+        "hidden_atom_indices": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "uniqueItems": true
+        },
+        "label_all_atoms": { "type": "boolean", "default": false },
+        "labeled_atom_indices": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "uniqueItems": true,
+          "default": []
+        },
+        "label_format": { "enum": ["element", "element_index"], "default": "element" },
+        "label_hide_hydrogen": { "type": "boolean", "default": false },
+        "measurements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/geometry_measurement" },
+          "default": []
+        },
+        "atom_value_labels": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {}
+        },
+        "bond_value_labels": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/bond_value_label" },
+          "default": []
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/layer_orbital" },
+              { "$ref": "#/$defs/layer_esp" },
+              { "$ref": "#/$defs/layer_dual_cube" },
+              { "$ref": "#/$defs/layer_qtaim_bcp" }
+            ]
+          }
+        }
+      }
+    },
+    "background": { "$ref": "#/$defs/background_spec" },
+    "colorbar": { "$ref": "#/$defs/colorbar_spec" },
+    "render_settings": { "$ref": "#/$defs/render_settings" },
+    "plot_2d": { "$ref": "#/$defs/plot_2d_settings" },
+    "reaction_profile": {
+      "anyOf": [
+        { "$ref": "#/$defs/reaction_profile_request" },
+        { "type": "null" }
+      ]
+    },
+    "runs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/run_record" },
+      "default": []
+    },
+    "batch_template": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lock_camera": { "type": "boolean", "default": true },
+        "lock_isovalue": { "type": "boolean", "default": true },
+        "lock_color_range": { "type": "boolean", "default": true },
+        "lock_background": { "type": "boolean", "default": true },
+        "lock_colorbar": { "type": "boolean", "default": true }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "geometry_measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "atom_indices"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["distance", "angle", "dihedral"] },
+        "atom_indices": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "minItems": 2,
+          "maxItems": 4
+        },
+        "label": { "type": ["string", "null"], "default": null },
+        "color": { "$ref": "#/$defs/hex_color", "default": "#F59E0B" }
+      }
+    },
+    "bond_value_label": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["atom_a", "atom_b", "text"],
+      "properties": {
+        "atom_a": { "type": "integer", "minimum": 0 },
+        "atom_b": { "type": "integer", "minimum": 0 },
+        "text": { "type": "string" },
+        "color": { "$ref": "#/$defs/hex_color", "default": "#0284C7" }
+      }
+    },
+    "hex_color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "camera_pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "target", "view_dir", "up", "ortho_height_angstrom", "aspect"],
+      "properties": {
+        "projection": { "const": "orthographic" },
+        "target": { "$ref": "#/$defs/vec3" },
+        "view_dir": {
+          "description": "Unit vector pointing from target toward the camera (+Z_cam axis) in world Angstrom coordinates.",
+          "$ref": "#/$defs/vec3"
+        },
+        "up": {
+          "description": "Normalized camera up vector (+Y_cam axis) orthogonal to view_dir.",
+          "$ref": "#/$defs/vec3"
+        },
+        "ortho_height_angstrom": { "type": "number", "exclusiveMinimum": 0 },
+        "aspect": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "camera_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projection", "target", "view_dir", "up", "ortho_height_angstrom", "aspect"],
+      "properties": {
+        "projection": { "const": "orthographic" },
+        "target": { "$ref": "#/$defs/vec3" },
+        "view_dir": {
+          "description": "Unit vector pointing from target toward the camera (+Z_cam axis) in world Angstrom coordinates.",
+          "$ref": "#/$defs/vec3"
+        },
+        "up": {
+          "description": "Normalized camera up vector (+Y_cam axis) orthogonal to view_dir.",
+          "$ref": "#/$defs/vec3"
+        },
+        "ortho_height_angstrom": { "type": "number", "exclusiveMinimum": 0 },
+        "aspect": { "type": "number", "exclusiveMinimum": 0 },
+        "bookmarks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "pose"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "pose": { "$ref": "#/$defs/camera_pose" }
+            }
+          },
+          "default": []
+        }
+      }
+    },
+    "layer_orbital": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "name",
+        "visible",
+        "orbital_selector",
+        "cube_file",
+        "isovalue",
+        "positive_color",
+        "negative_color",
+        "opacity",
+        "material"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "const": "orbital_isosurface" },
+        "name": { "type": "string", "minLength": 1 },
+        "visible": { "type": "boolean" },
+        "orbital_selector": { "type": "string", "minLength": 1 },
+        "orbital_index": { "type": ["integer", "null"], "minimum": 1 },
+        "cube_file": { "type": "string", "minLength": 1 },
+        "isovalue": { "type": "number", "exclusiveMinimum": 0, "maximum": 1.0 },
+        "positive_color": { "$ref": "#/$defs/hex_color" },
+        "negative_color": { "$ref": "#/$defs/hex_color" },
+        "opacity": { "type": "number", "minimum": 0.05, "maximum": 1.0 },
+        "material": { "enum": ["translucent", "glossy", "opaque", "glass"] },
+        "dual_sign": { "type": "boolean", "default": true }
+      }
+    },
+    "layer_esp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "name",
+        "visible",
+        "density_cube",
+        "esp_cube",
+        "density_isovalue",
+        "colormap",
+        "color_range",
+        "unit",
+        "symmetric_lock",
+        "opacity",
+        "material",
+        "show_extrema"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "const": "esp_mapped_surface" },
+        "name": { "type": "string", "minLength": 1 },
+        "visible": { "type": "boolean" },
+        "density_cube": { "type": "string", "minLength": 1 },
+        "esp_cube": { "type": "string", "minLength": 1 },
+        "extrema_pdb": { "type": ["string", "null"], "default": null },
+        "density_isovalue": { "type": "number", "exclusiveMinimum": 0, "maximum": 2.0 },
+        "colormap": { "enum": ["RWB", "BWR", "BGR", "RdBu_r", "viridis", "coolwarm"] },
+        "color_range": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "unit": { "enum": ["kcal/mol", "a.u.", "eV"] },
+        "symmetric_lock": { "type": "boolean" },
+        "opacity": { "type": "number", "minimum": 0.05, "maximum": 1.0 },
+        "material": { "enum": ["glossy", "translucent", "opaque", "ao_shiny"] },
+        "show_extrema": { "type": "boolean" }
+      }
+    },
+    "layer_dual_cube": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "name",
+        "visible",
+        "cube_a",
+        "cube_b",
+        "isovalue",
+        "color_a",
+        "color_b",
+        "opacity",
+        "material"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "const": "dual_cube_isosurface" },
+        "name": { "type": "string", "minLength": 1 },
+        "visible": { "type": "boolean" },
+        "cube_a": { "type": "string", "minLength": 1 },
+        "cube_b": { "type": "string", "minLength": 1 },
+        "label_a": { "type": "string", "default": "Hole" },
+        "label_b": { "type": "string", "default": "Electron" },
+        "isovalue": { "type": "number", "exclusiveMinimum": 0, "maximum": 1.0 },
+        "color_a": { "$ref": "#/$defs/hex_color" },
+        "color_b": { "$ref": "#/$defs/hex_color" },
+        "opacity": { "type": "number", "minimum": 0.05, "maximum": 1.0 },
+        "material": { "enum": ["translucent", "glossy", "opaque", "glass"] }
+      }
+    },
+    "layer_qtaim_bcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "name", "visible", "cps_pdb"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "const": "qtaim_bcp_overlay" },
+        "name": { "type": "string", "minLength": 1 },
+        "visible": { "type": "boolean" },
+        "cps_pdb": { "type": "string", "minLength": 1 },
+        "bcp_points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["cp_index", "x", "y", "z"],
+            "properties": {
+              "cp_index": { "type": "integer", "minimum": 1 },
+              "cp_type": { "type": "string", "default": "(3,-1)" },
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "z": { "type": "number" },
+              "rho_au": { "type": ["number", "null"], "default": null },
+              "ellipticity": { "type": ["number", "null"], "default": null }
+            }
+          },
+          "default": []
+        },
+        "paths_pdb": { "type": ["string", "null"], "default": null },
+        "bond_paths": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/vec3" }
+          },
+          "default": []
+        },
+        "show_paths": { "type": "boolean", "default": true },
+        "path_color": { "$ref": "#/$defs/hex_color", "default": "#F59E0B" },
+        "rcp_color": { "$ref": "#/$defs/hex_color", "default": "#EAB308" },
+        "ccp_color": { "$ref": "#/$defs/hex_color", "default": "#22C55E" },
+        "sphere_radius": { "type": "number", "minimum": 0.05, "maximum": 0.5, "default": 0.16 },
+        "color": { "$ref": "#/$defs/hex_color", "default": "#F97316" }
+      }
+    },
+    "background_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "enum": ["white", "transparent", "solid", "gradient", "image"] },
+        "solid_color": { "$ref": "#/$defs/hex_color" },
+        "gradient": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "start_color", "end_color", "angle_deg"],
+          "properties": {
+            "type": { "enum": ["linear", "radial"] },
+            "start_color": { "$ref": "#/$defs/hex_color" },
+            "end_color": { "$ref": "#/$defs/hex_color" },
+            "angle_deg": { "type": "number", "minimum": 0, "maximum": 360 }
+          }
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "fit", "blur_px", "brightness"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "fit": { "enum": ["cover", "contain", "stretch"] },
+            "blur_px": { "type": "number", "minimum": 0, "maximum": 60 },
+            "brightness": { "type": "number", "minimum": 0.1, "maximum": 2.5 }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mode": { "const": "solid" } } },
+          "then": { "required": ["solid_color"] }
+        },
+        {
+          "if": { "properties": { "mode": { "const": "gradient" } } },
+          "then": { "required": ["gradient"] }
+        },
+        {
+          "if": { "properties": { "mode": { "const": "image" } } },
+          "then": { "required": ["image"] }
+        }
+      ]
+    },
+    "colorbar_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "position", "title", "unit", "ticks", "text_color_mode", "transparent_overlay"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "position": { "enum": ["right", "bottom"] },
+        "title": { "type": "string" },
+        "unit": { "enum": ["kcal/mol", "a.u.", "eV"] },
+        "ticks": { "type": "integer", "minimum": 3, "maximum": 9 },
+        "text_color_mode": { "enum": ["auto", "dark", "light"] },
+        "transparent_overlay": { "type": "boolean", "default": true }
+      }
+    },
+    "render_settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "width_px",
+        "height_px",
+        "dpi",
+        "aa_samples",
+        "ao_enabled",
+        "ao_samples",
+        "autocrop",
+        "padding_px",
+        "margin_ratio",
+        "output_format"
+      ],
+      "properties": {
+        "engine": { "enum": ["vmd_tachyon_internal", "vmd_tachyon_external"] },
+        "width_px": { "type": "integer", "minimum": 256, "maximum": 8192 },
+        "height_px": { "type": "integer", "minimum": 256, "maximum": 8192 },
+        "dpi": { "enum": [300, 600] },
+        "aa_samples": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "ao_enabled": { "type": "boolean" },
+        "ao_samples": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "autocrop": { "type": "boolean" },
+        "padding_px": { "type": "integer", "minimum": 0, "maximum": 400 },
+        "margin_ratio": { "type": "number", "minimum": 0.02, "maximum": 0.4 },
+        "output_format": { "enum": ["png", "tiff"] }
+      }
+    },
+    "plot_2d_settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "journal_preset", "broadening", "fwhm", "x_unit", "show_sticks", "show_fill", "use_mathtext"],
+      "properties": {
+        "kind": { "enum": ["uvvis", "ecd", "ir", "tdos", "nci_scatter", "cohp", "dos_cohp", "plane2d", "tdm", "ifct"] },
+        "journal_preset": {
+          "enum": ["acs_single", "acs_double", "nature_single", "nature_double", "rsc_single", "rsc_double"]
+        },
+        "broadening": { "enum": ["gaussian", "lorentzian"] },
+        "fwhm": { "type": "number", "exclusiveMinimum": 0 },
+        "x_unit": { "enum": ["nm", "eV", "cm^-1", "a.u."] },
+        "x_range": {
+          "type": ["array", "null"],
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "invert_x": { "type": "boolean", "default": false },
+        "show_sticks": { "type": "boolean" },
+        "show_fill": { "type": "boolean" },
+        "show_homo_line": { "type": "boolean", "default": false },
+        "line_color": { "$ref": "#/$defs/hex_color" },
+        "stick_color": { "$ref": "#/$defs/hex_color" },
+        "use_mathtext": { "const": true },
+        "annotate_peaks": { "type": "boolean", "default": false },
+        "max_peak_labels": { "type": "integer", "minimum": 1, "maximum": 12, "default": 5 },
+        "exp_overlay_path": { "type": ["string", "null"], "default": null },
+        "exp_overlay_label": { "type": "string", "default": "Experimental" },
+        "exp_overlay_color": { "$ref": "#/$defs/hex_color", "default": "#111827" },
+        "exp_normalize": { "type": "boolean", "default": true },
+        "recompute_broadening": { "type": "boolean", "default": false },
+        "show_opdos": { "type": "boolean", "default": false },
+        "shift_to_fermi": { "type": "boolean", "default": false },
+        "pdos_labels": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "d_band_center": { "type": ["number", "null"], "default": null },
+        "d_band_label": { "type": ["string", "null"], "default": null },
+        "icohp_ev": { "type": ["number", "null"], "default": null },
+        "cohp_curve_path": { "type": ["string", "null"], "default": null },
+        "cohp_line_path": { "type": ["string", "null"], "default": null },
+        "dos_view_mode": { "enum": ["dos", "cohp", "dos_cohp"], "default": "dos" },
+        "plane_func": { "type": "string", "default": "elf" },
+        "plane_colormap": { "type": "string", "default": "jet" },
+        "plane_show_contours": { "type": "boolean", "default": true },
+        "plane_show_atoms": { "type": "boolean", "default": true },
+        "plane_pdb_path": { "type": ["string", "null"], "default": null },
+        "matrix_labels": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "matrix_subtitle": { "type": ["string", "null"], "default": null }
+      }
+    },
+    "run_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "workflow_id", "output_dir", "status", "created_at", "artifacts", "citations_used"],
+      "properties": {
+        "run_id": { "type": "string", "minLength": 1 },
+        "workflow_id": { "type": "string", "minLength": 1 },
+        "output_dir": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["queued", "running", "completed", "failed", "cancelled"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "elapsed_sec": { "type": "number", "minimum": 0 },
+        "artifacts": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "summary": { "type": "object" },
+        "citations_used": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "reaction_point_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file_path": { "type": ["string", "null"], "default": null },
+        "label": { "type": "string", "default": "" },
+        "manual_energy": { "type": ["number", "null"], "default": null },
+        "rot_x": { "type": ["number", "null"], "minimum": -180, "maximum": 180, "default": null },
+        "rot_y": { "type": ["number", "null"], "minimum": -180, "maximum": 180, "default": null },
+        "rot_z": { "type": ["number", "null"], "minimum": -180, "maximum": 180, "default": null }
+      }
+    },
+    "reaction_step_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["irc", "plateau"], "default": "plateau" },
+        "reactant": { "$ref": "#/$defs/reaction_point_input" },
+        "ts": {
+          "anyOf": [
+            { "$ref": "#/$defs/reaction_point_input" },
+            { "type": "null" }
+          ],
+          "default": null
+        },
+        "product": { "$ref": "#/$defs/reaction_point_input" },
+        "irc_file": { "type": ["string", "null"], "default": null },
+        "irc_reverse_file": { "type": ["string", "null"], "default": null },
+        "stitch_with_prev": { "type": "boolean", "default": true },
+        "energy_offset": { "type": "number", "default": 0.0 }
+      }
+    },
+    "reaction_pathway_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "default": "Path A" },
+        "color": { "$ref": "#/$defs/hex_color", "default": "#1D4ED8" },
+        "line_style": { "enum": ["solid", "dashed", "dashdot"], "default": "solid" },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reaction_step_input" },
+          "minItems": 1
+        }
+      }
+    },
+    "reaction_profile_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reaction_step_input" },
+          "default": []
+        },
+        "pathways": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reaction_pathway_input" },
+          "default": []
+        },
+        "energy_type": { "enum": ["scf", "g", "zpe", "h"], "default": "scf" },
+        "unit": { "enum": ["kcal/mol", "eV"], "default": "kcal/mol" },
+        "journal_preset": {
+          "enum": ["acs_single", "acs_double", "nature_single", "nature_double", "rsc_single", "rsc_double"],
+          "default": "acs_double"
+        },
+        "structure_layout": { "enum": ["strip_top", "inline"], "default": "strip_top" },
+        "show_structures": { "type": "boolean", "default": true },
+        "show_barriers": { "type": "boolean", "default": true },
+        "show_ts_bond_lengths": { "type": "boolean", "default": true },
+        "title": { "type": ["string", "null"], "default": null },
+        "dpi": { "enum": [300, 600], "default": 300 },
+        "line_color": { "$ref": "#/$defs/hex_color", "default": "#1D4ED8" },
+        "plateau_color": { "$ref": "#/$defs/hex_color", "default": "#0F172A" },
+        "structure_renderer": { "enum": ["python_fast", "vmd_raytrace"], "default": "python_fast" },
+        "structure_rot_x": { "type": "number", "minimum": -180, "maximum": 180, "default": 0.0 },
+        "structure_rot_y": { "type": "number", "minimum": -180, "maximum": 180, "default": 0.0 },
+        "structure_rot_z": { "type": "number", "minimum": -180, "maximum": 180, "default": 0.0 }
+      }
+    }
+  }
+}
